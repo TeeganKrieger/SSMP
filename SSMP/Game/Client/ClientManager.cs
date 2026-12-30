@@ -31,6 +31,7 @@
 // 2026-12-27: The own settings can be changed while connected, and a player can take another name
 // 2026-12-29: A room left by a ride is left too (no name of the old scene); logs an entry that ends in water
 // 2026-12-29: The texts that players read come from texts.json
+// 2026-12-29: Tells which add-ons were refused
 
 using System;
 using System.Collections.Generic;
@@ -42,6 +43,7 @@ using SSMP.Game.Client.Arena;
 using SSMP.Game.Client.BossDeath;
 using SSMP.Game.Client.BossJoin;
 using SSMP.Animation;
+using SSMP.Api.Addon;
 using SSMP.Api.Client;
 using SSMP.Api.Server;
 using SSMP.Eventing;
@@ -566,6 +568,12 @@ internal partial class ClientManager : IClientManager {
         RegisterCommands();
 
         _addonManager.LoadAddons();
+        AddonCheck.NoteNotLoaded(BepInEx.Bootstrap.Chainloader.DependencyErrors);
+        if (AddonCheck.Refused.Count > 0) {
+            _uiManager.ShowTitleNotice(
+                Texts.Get("errors.addons.not_supported", ("addons", string.Join(", ", AddonCheck.Refused)))
+            );
+        }
 
         // Check if there is a valid authentication key and if not, generate a new one
         if (!AuthUtil.IsValidAuthKey(_modSettings.AuthKey)) {

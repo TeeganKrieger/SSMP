@@ -1,0 +1,23 @@
+# Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+# Where tools/package.py and `tcli publish` take the names and categories from. The version is the one in SSMP/SSMP.csproj.
+[config]
+schemaVersion = "0.0.1"
+
+[package]
+namespace = "Saltymate8"
+name = "SSMP_Resynced"
+# Replaced by the version of the mod
+versionNumber = "0.0.0"
+description = "Play all of Silksong together: shared worlds, bosses, quests and story, with group boss fights, Steel Soul and Manhunt. A fork of SSMP."
+websiteUrl = "https://github.com/TeeganKrieger/SSMP"
+containsNsfwContent = false
+
+[package.dependencies]
+silksong_modding-BepInExPack_Silksong = "1.0.3"
+
+[publish]
+repository = "https://thunderstore.io"
+communities = ["hollow-knight-silksong"]
+
+[publish.categories]
+hollow-knight-silksong = ["mods", "ai-generated"]

@@ -1,5 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-29: Add-ons made for the original mod are refused
+
 using System;
 using System.Collections.Generic;
+using SSMP.Api.Addon;
 using SSMP.Logging;
 using SSMP.Networking.Packet.Data;
 
@@ -68,6 +74,10 @@ internal class ServerAddonManager {
 
         byte lastId = 0;
         foreach (var addon in addons) {
+            if (!AddonCheck.Fits(addon, addon.GetName)) {
+                continue;
+            }
+
             var addonName = addon.GetName();
 
             if (loadedAddons.Contains(addonName)) {

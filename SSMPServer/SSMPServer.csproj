@@ -3,6 +3,7 @@ Part of SSMP. Modified in this fork from the original by Extremelyd1 and contrib
 Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 Changes:
 2026-12-24: the web page files are embedded in the program
+2026-12-29: version numbers of its own, from 0.4.0
 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
@@ -20,7 +21,7 @@ Changes:
 
     <PropertyGroup>
         <AssemblyTitle>SSMPServer</AssemblyTitle>
-        <Version>0.3.2.0</Version>
+        <Version>0.4.0</Version>
     </PropertyGroup>
 
     <ItemGroup>

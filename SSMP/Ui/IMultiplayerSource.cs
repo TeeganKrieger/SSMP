@@ -14,6 +14,8 @@ internal interface IMultiplayerSource : IOwnSettingsSource {
     int Port { get; set; }
 
     bool Steam { get; }
+    /// <summary>There is a matchmaking server, for lobby codes and the list of public lobbies.</summary>
+    bool LobbyService { get; }
     MatchmakingState Matchmaking { get; }
     /// <summary>An attempt to join is on its way.</summary>
     bool Connecting { get; }

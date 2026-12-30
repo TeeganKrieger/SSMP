@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SSMP.Game.Settings;
 using SSMP.Networking.Matchmaking.Protocol;
 using SSMP.Util;
 
@@ -105,6 +106,7 @@ internal static class MultiplayerMenuDebug {
         public int BossFightOpacity { get; set; } = 100;
         public bool NewsInChat { get; set; } = true;
         public bool Steam { get; set; } = true;
+        public bool LobbyService => MmsSettings.ServiceAvailable;
         public MatchmakingState Matchmaking { get; set; } = MatchmakingState.Ready;
         public bool Connecting { get; set; }
         public IReadOnlyList<PublicLobbyInfo>? Lobbies { get; private set; }

@@ -13,8 +13,8 @@ namespace SSMP.Ui;
 
 /// <summary>
 /// The pages of the multiplayer menu, which take the place of the title menu. First what to do (host, join, own
-/// settings), then with whom: Steam friends, a lobby code, the public lobbies or an address. What the pages do is up to the
-/// <see cref="IMultiplayerSource"/>.
+/// settings), then with whom: Steam friends or an address, and with a matchmaking server also a lobby code or the public
+/// lobbies. What the pages do is up to the <see cref="IMultiplayerSource"/>.
 /// </summary>
 internal class MultiplayerMenu {
     internal enum PageOf {
@@ -241,7 +241,10 @@ internal class MultiplayerMenu {
         PageOf.Host => HostPage(),
         PageOf.HostSteam => VisibilityPage(
             Texts.Get("host_game.steam_title"), "steam", true,
-            [LobbyVisibility.FriendsOnly, LobbyVisibility.Public, LobbyVisibility.Private],
+            // Without the list of public lobbies nobody could find a public one
+            _source.LobbyService
+                ? [LobbyVisibility.FriendsOnly, LobbyVisibility.Public, LobbyVisibility.Private]
+                : [LobbyVisibility.FriendsOnly, LobbyVisibility.Private],
             () => _steamVisibility, value => _steamVisibility = value, _source.HostSteam
         ),
         PageOf.HostLobby => VisibilityPage(
@@ -300,7 +303,7 @@ internal class MultiplayerMenu {
     private Page HostPage() {
         var rows = new List<PageRow>();
         if (_source.Steam) rows.Add(Entry("steam", Texts.Get("host_game.steam")));
-        rows.Add(Entry("code", CodeTitle));
+        if (_source.LobbyService) rows.Add(Entry("code", CodeTitle));
         rows.Add(Entry("address", Texts.Get("host_game.address_row")));
         return Entries(Texts.Get("host_game.title"), rows, key => Go(key switch {
             "steam" => PageOf.HostSteam,
@@ -316,8 +319,11 @@ internal class MultiplayerMenu {
     private Page JoinPage() {
         var rows = new List<PageRow>();
         if (_source.Steam) rows.Add(Entry("steam", Texts.Get("join_game.steam")));
-        rows.Add(Entry("code", CodeTitle));
-        rows.Add(Entry("public", Texts.Get("join_game.lobbies")));
+        if (_source.LobbyService) {
+            rows.Add(Entry("code", CodeTitle));
+            rows.Add(Entry("public", Texts.Get("join_game.lobbies")));
+        }
+
         rows.Add(Entry("address", Texts.Get("join_game.address_row")));
         return Entries(Texts.Get("join_game.title"), rows, key => {
             switch (key) {

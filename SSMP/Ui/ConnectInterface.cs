@@ -13,6 +13,7 @@
 // 2026-12-27: Chat news
 // 2026-12-27: Tells that joining over Steam can take a while
 // 2026-12-29: The texts that players read come from texts.json
+// 2026-12-29: Without a matchmaking server of this fork there are no lobby codes and no public lobbies
 
 using System;
 using System.Collections;
@@ -181,7 +182,11 @@ internal class ConnectInterface : IMultiplayerSource {
 
     public ConnectInterface(ModSettings modSettings, TitleNotice notice) {
         _modSettings = modSettings;
-        MmsClient = new MmsClient(modSettings.MmsSettings.MmsUrl, modSettings.MmsSettings.UdpDiscoveryPort);
+        // Older settings files still name the server of the original project; ".invalid" never leads anywhere
+        MmsClient = new MmsClient(
+            MmsSettings.ServiceAvailable ? modSettings.MmsSettings.MmsUrl : "https://none.invalid",
+            modSettings.MmsSettings.UdpDiscoveryPort
+        );
         _usernameInput = new NameInput(modSettings);
         _menu = new MultiplayerMenu(this, notice);
         _feedbackText = new FeedbackText(_menu);
@@ -289,6 +294,8 @@ internal class ConnectInterface : IMultiplayerSource {
 
     public bool Steam => SteamManager.IsInitialized;
 
+    public bool LobbyService => MmsSettings.ServiceAvailable;
+
     public MatchmakingState Matchmaking { get; private set; } = MatchmakingState.Unavailable;
 
     public bool Connecting => _connecting;
@@ -300,7 +307,7 @@ internal class ConnectInterface : IMultiplayerSource {
     }
 
     private void ProbeMatchmaking() {
-        if (Matchmaking is MatchmakingState.Checking or MatchmakingState.Outdated) return;
+        if (!LobbyService || Matchmaking is MatchmakingState.Checking or MatchmakingState.Outdated) return;
 
         Matchmaking = MatchmakingState.Checking;
         MonoBehaviourUtil.Instance.StartCoroutine(ProbeMatchmakingCoroutine());
@@ -322,7 +329,7 @@ internal class ConnectInterface : IMultiplayerSource {
     }
 
     public void HostLobby(LobbyVisibility visibility) {
-        if (Matchmaking == MatchmakingState.Outdated || !ValidateUsername(out var username)) return;
+        if (!LobbyService || Matchmaking == MatchmakingState.Outdated || !ValidateUsername(out var username)) return;
 
         ShowStatus(Texts.Get("connecting.creating_lobby"));
         Logger.Info($"Host lobby requested: ({visibility}) - HolePunch transport");
@@ -349,7 +356,8 @@ internal class ConnectInterface : IMultiplayerSource {
     }
 
     public void JoinLobby(string code) {
-        if (Matchmaking == MatchmakingState.Outdated || _connecting || !ValidateUsername(out var username)) return;
+        if (!LobbyService || Matchmaking == MatchmakingState.Outdated || _connecting) return;
+        if (!ValidateUsername(out var username)) return;
 
         // Arm the one-time retry for a hole-punch failure
         _pendingHolePunchRetryLobbyId = code;
@@ -373,6 +381,8 @@ internal class ConnectInterface : IMultiplayerSource {
     }
 
     public void FetchLobbies() {
+        if (!LobbyService) return;
+
         ShowStatus(Texts.Get("connecting.loading_lobbies"));
         MonoBehaviourUtil.Instance.StartCoroutine(FetchLobbiesCoroutine());
     }
@@ -672,7 +682,7 @@ internal class ConnectInterface : IMultiplayerSource {
     /// Public lobbies are registered with MMS only after the Steam P2P server is actually live.
     /// </summary>
     private IEnumerator FinalizeHostedSteamLobbyCoroutine(string steamLobbyId, bool isPublic) {
-        if (isPublic) {
+        if (isPublic && LobbyService) {
             var task = MmsClient.RegisterSteamLobbyAsync(
                 steamLobbyId,
                 isPublic: true,

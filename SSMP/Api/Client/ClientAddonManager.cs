@@ -1,5 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-29: Add-ons made for the original mod are refused before anything else and remembered for a message
+
 using System;
 using System.Collections.Generic;
+using SSMP.Api.Addon;
 using SSMP.Api.Client.Networking;
 using SSMP.Game.Settings;
 using SSMP.Logging;
@@ -83,17 +89,15 @@ internal class ClientAddonManager {
         var loadedAddons = new HashSet<string>();
 
         foreach (var addon in addons) {
+            if (!AddonCheck.Fits(addon, addon.GetName)) {
+                continue;
+            }
+
             var addonName = addon.GetName();
 
             if (loadedAddons.Contains(addonName)) {
                 Logger.Warn(
                     $"Could not initialize addon {addonName}, because an addon with the same name was already loaded");
-                continue;
-            }
-
-            // This check will change when the API changes and when breaking changes are introduced to it
-            if (addon.ApiVersion != Addon.Addon.CurrentApiVersion) {
-                Logger.Warn($"Could not initialize addon {addonName}, because API target version ({addon.ApiVersion}) is unsupported (current: {Addon.Addon.CurrentApiVersion})");
                 continue;
             }
 

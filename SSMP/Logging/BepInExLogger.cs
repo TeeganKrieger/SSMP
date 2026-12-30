@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-29: The name in the log does not follow the name of the plugin
+
 using SSMP;
 
 namespace SSMP.Logging;
@@ -12,7 +17,7 @@ public class BepInExLogger : BaseLogger {
     private readonly BepInEx.Logging.ManualLogSource _logSource;
 
     public BepInExLogger() {
-        _logSource = BepInEx.Logging.Logger.CreateLogSource(SSMPPlugin.Name);
+        _logSource = BepInEx.Logging.Logger.CreateLogSource("SSMP");
     }
     
     /// <inheritdoc />

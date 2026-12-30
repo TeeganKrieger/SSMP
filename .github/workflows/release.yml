@@ -1,0 +1,115 @@
+# Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+#
+# dev:  every push becomes a pre-release on GitHub.
+# main: a push with a new version (SSMP.csproj and SSMPServer.csproj) goes to Thunderstore and becomes a release on
+#       GitHub. With a version that is already out, nothing is published. A run that failed half way can be run again.
+#
+# Needs the repository secret THUNDERSTORE_TOKEN: the token of a service account of the Thunderstore team.
+name: Release
+
+on:
+  push:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      suffix: ${{ github.ref_name == 'dev' && format('-dev.{0}', github.run_number) || '' }}
+
+  pre-release:
+    if: github.ref_name == 'dev'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: downloads
+          path: artifacts
+      - name: Pre-release on GitHub
+        run: |
+          version="$(python3 tools/package.py --version)-dev.$GITHUB_RUN_NUMBER"
+          cat > notes.md <<NOTES
+          A test build of the \`dev\` branch, made from commit $GITHUB_SHA. It can have new problems.
+
+          Everybody in a game needs this same build, and so does the server.
+          The mod is \`SSMP_Resynced-$version.zip\`: import it into your mod manager as a local mod, or copy the content of its \`plugins\` folder into \`BepInEx/plugins/SSMP\`.
+          NOTES
+          gh release view "v$version" > /dev/null 2>&1 && gh release delete "v$version" --yes
+          gh release create "v$version" artifacts/*.zip --target "$GITHUB_SHA" --prerelease \
+            --title "SSMP-Resynced $version" --notes-file notes.md
+
+  release:
+    if: github.ref_name == 'main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: downloads
+          path: artifacts
+
+      - name: What is already published
+        id: state
+        run: |
+          version="$(python3 tools/package.py --version)"
+          read -r team package < <(python3 -c 'import tomllib; p = tomllib.load(open("thunderstore/thunderstore.toml", "rb"))["package"]; print(p["namespace"], p["name"])')
+          url="https://thunderstore.io/api/experimental/package/$team/$package/$version/"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 "$url")"
+          case "$code" in
+            200) store=yes ;;
+            404) store=no ;;
+            *) echo "::error::Thunderstore answered $code for $url"; exit 1 ;;
+          esac
+          if gh release view "v$version" > /dev/null 2>&1; then github=yes; else github=no; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "store=$store" >> "$GITHUB_OUTPUT"
+          echo "github=$github" >> "$GITHUB_OUTPUT"
+          if [ "$store$github" = yesyes ]; then
+            echo "::notice::Version $version is already out. Raise <Version> in both project files to publish."
+          fi
+
+      - name: Publish on Thunderstore
+        if: steps.state.outputs.store == 'no'
+        env:
+          TCLI_AUTH_TOKEN: ${{ secrets.THUNDERSTORE_TOKEN }}
+          VERSION: ${{ steps.state.outputs.version }}
+        run: |
+          if [ -z "$TCLI_AUTH_TOKEN" ]; then
+            echo "::error::The secret THUNDERSTORE_TOKEN is missing, nothing was published (see docs/releasing.md)"
+            exit 1
+          fi
+          dotnet tool install tcli --version 0.2.4 --tool-path "$RUNNER_TEMP/tcli"
+          "$RUNNER_TEMP/tcli/tcli" publish --config-path thunderstore/thunderstore.toml \
+            --package-version "$VERSION" --file "artifacts/SSMP_Resynced-$VERSION.zip"
+
+      - name: Release on GitHub
+        if: steps.state.outputs.github == 'no'
+        env:
+          VERSION: ${{ steps.state.outputs.version }}
+        run: |
+          python3 tools/release_notes.py "$VERSION" > notes.md
+          gh release create "v$VERSION" artifacts/*.zip --target "$GITHUB_SHA" --latest \
+            --title "SSMP-Resynced $VERSION" --notes-file notes.md

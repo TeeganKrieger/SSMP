@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-29: The lobby service of the original project is not used: lobby codes and public lobbies are off
+
 using Newtonsoft.Json;
 
 namespace SSMP.Game.Settings;
@@ -7,10 +12,17 @@ namespace SSMP.Game.Settings;
 /// </summary>
 internal class MmsSettings {
     /// <summary>
-    /// The URL of the MatchMaking Server (MMS).
-    /// Default points to a domain name for the standard MMS.
+    /// Whether there is a matchmaking server for lobby codes and the list of public lobbies. There is none for this
+    /// fork: the server that these settings name belongs to the original project and is for its players. While this is
+    /// false nothing of it is offered and nothing is sent, whatever an existing settings file says.
     /// </summary>
-    public string MmsUrl { get; set; } = "https://mms.ssmp.gg";
+    public static bool ServiceAvailable => false;
+
+    /// <summary>
+    /// The URL of the MatchMaking Server (MMS).
+    /// Empty, as this fork has none (see <see cref="ServiceAvailable"/>).
+    /// </summary>
+    public string MmsUrl { get; set; } = "";
 
     /// <summary>The UDP port used for NAT discovery.</summary>
     public int UdpDiscoveryPort { get; set; } = 5001;

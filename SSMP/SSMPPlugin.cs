@@ -5,6 +5,7 @@
 // 2026-12-21: Starts the stalled clock watch and the FSM loop diagnostics
 // 2026-12-27: Starts the throttle of the hero search on the title screen
 // 2026-12-29: The texts that players read come from texts.json
+// 2026-12-29: Own plugin ID, does not load beside the original mod
 
 using BepInEx;
 using SSMP.Hooks;
@@ -16,7 +17,8 @@ namespace SSMP;
 /// <summary>
 /// BepInEx Plugin class for SSMP.
 /// </summary>
-[BepInAutoPlugin(id: "ssmp")]
+[BepInAutoPlugin(id: "ssmp_resynced", name: "SSMP-Resynced")]
+[BepInIncompatibility(Api.Addon.AddonCheck.OriginalId)]
 public partial class SSMPPlugin : BaseUnityPlugin {
     /// <summary>
     /// The game manager instance for the mod.

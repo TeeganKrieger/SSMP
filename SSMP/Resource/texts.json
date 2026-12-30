@@ -1880,6 +1880,10 @@
       "username_taken": "Another player is already using that name.\nChoose a different one.",
       "other": "Couldn't connect:\n{reason}"
     },
+    "addons": {
+      "original_installed": "SSMP-Resynced is off because the original SSMP mod is also installed. Remove SSMP and its add-ons, then restart the game.",
+      "not_supported": "Not loaded, made for the original SSMP mod: {addons}"
+    },
     "hosting": {
       "failed": "Couldn't host the game: {reason}",
       "bad_port": "{port} isn't a valid port. Enter a number from 1 to 65535.",

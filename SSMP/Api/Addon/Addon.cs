@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-29: Own API version, so that add-ons made for the original mod are refused
+
 namespace SSMP.Api.Addon;
 
 /// <summary>
@@ -5,9 +10,10 @@ namespace SSMP.Api.Addon;
 /// </summary>
 public abstract class Addon {
     /// <summary>
-    /// The version of the API that is currently exposed by SSMP.
+    /// The version of the API that is currently exposed by SSMP-Resynced. It counts from 100, as the original mod
+    /// counts from 1: an add-on that was made for the original does not fit and is refused.
     /// </summary>
-    public const uint CurrentApiVersion = 1; 
+    public const uint CurrentApiVersion = 100;
 
     /// <summary>
     /// The maximum length of the name string for an addon.
